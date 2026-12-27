@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>Validador - Seleção de Caracteres por Toque</title>
+  <title>Validador de Etiquetas - Recorte Manual Touch</title>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
     * {
@@ -64,7 +64,7 @@
 
     .btn {
       flex: 1;
-      min-width: 120px;
+      min-width: 115px;
       padding: 11px;
       font-size: 0.9rem;
       font-weight: 600;
@@ -77,7 +77,16 @@
     .btn-primary { background: #2979ff; color: #fff; }
     .btn-secondary { background: #424242; color: #fff; }
     .btn-success { background: #00c853; color: #000; }
-    .btn-clear { background: #333; color: #ff5252; border: 1px solid #555; padding: 6px 10px; border-radius: 6px; font-size: 0.8rem; cursor: pointer; }
+    .btn-action { background: #ffab00; color: #000; }
+    .btn-small {
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      border-radius: 6px;
+      border: 1px solid #555;
+      background: #2c2c2c;
+      color: #ff5252;
+      cursor: pointer;
+    }
 
     input[type="file"] { display: none; }
 
@@ -89,98 +98,74 @@
       min-height: 18px;
     }
 
-    /* Imagem com caixas individuais por caractere */
-    .img-stage {
+    /* Área de seleção livre por toque */
+    .canvas-box {
       position: relative;
       width: 100%;
       border-radius: 8px;
-      border: 1px solid #444;
+      border: 2px dashed #555;
       background: #000;
       overflow: hidden;
       display: none;
-      touch-action: none; /* Permite deslizar o dedo sem rolar a página */
+      touch-action: none; /* Bloqueia rolagem enquanto o usuário desenha a seleção */
     }
 
-    .img-stage img {
+    canvas {
       width: 100%;
       height: auto;
       display: block;
-      user-select: none;
-      -webkit-user-drag: none;
     }
 
-    .char-layer {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-    }
-
-    .char-box {
-      position: absolute;
-      border: 1.5px solid rgba(0, 230, 118, 0.75);
-      background-color: rgba(0, 230, 118, 0.12);
-      border-radius: 2px;
-      cursor: pointer;
-    }
-
-    .char-box.selected {
-      border: 2px solid #ffea00;
-      background-color: rgba(255, 234, 0, 0.45);
-      box-shadow: 0 0 6px rgba(255, 234, 0, 0.9);
-      z-index: 5;
-    }
-
-    /* Barra interativa de caracteres extraídos para ajuste fino com o dedo */
-    .char-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-      margin-top: 8px;
+    /* Pré-visualização do recorte exato que será lido */
+    .crop-preview-area {
+      display: none;
+      margin-top: 10px;
       padding: 8px;
       background: #141414;
-      border-radius: 6px;
       border: 1px solid #333;
-      min-height: 44px;
-      align-items: center;
-    }
-
-    .char-chip {
-      padding: 6px 9px;
-      font-family: monospace;
-      font-size: 1.05rem;
-      font-weight: bold;
-      background: #2b2b2b;
-      color: #fff;
-      border: 1px solid #555;
-      border-radius: 5px;
-      cursor: pointer;
-      user-select: none;
-    }
-
-    .char-chip.active {
-      background: #ffea00;
-      color: #000;
-      border-color: #ffea00;
-    }
-
-    .selected-preview {
-      margin-top: 8px;
-      padding: 10px;
-      background: #262626;
       border-radius: 6px;
-      font-family: monospace;
-      font-size: 1.1rem;
-      color: #00e676;
-      letter-spacing: 2px;
-      word-break: break-all;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
+      text-align: center;
     }
 
-    .resultado-box {
+    .crop-preview-area span {
+      display: block;
+      font-size: 0.75rem;
+      color: #999;
+      margin-bottom: 6px;
+    }
+
+    .crop-preview-area img {
+      max-width: 100%;
+      max-height: 70px;
+      border: 1px solid #00e676;
+      border-radius: 4px;
+    }
+
+    .result-input-group {
+      margin-top: 10px;
+    }
+
+    .result-input-group label {
+      display: block;
+      font-size: 0.8rem;
+      color: #aaa;
+      margin-bottom: 4px;
+    }
+
+    .result-input-group input {
+      width: 100%;
+      padding: 10px;
+      font-size: 1.05rem;
+      font-family: monospace;
+      letter-spacing: 1px;
+      background: #2b2b2b;
+      border: 1px solid #555;
+      border-radius: 6px;
+      color: #fff;
+      text-transform: uppercase;
+    }
+
+    .comparacao-box {
       margin-top: 12px;
       padding: 12px;
       background: #252525;
@@ -200,13 +185,13 @@
 <body>
 
 <div class="container">
-  <h1>Seleção de Caracteres por Toque</h1>
+  <h1>Validador Manual por Seleção</h1>
 
   <!-- BLOCO 1: REFERÊNCIA -->
   <div class="card">
     <div class="card-header">
-      <span>1. CARACTERES DE REFERÊNCIA</span>
-      <button class="btn-clear" onclick="limparSelecao(1)">Limpar Seleção</button>
+      <span>1. ETIQUETA DE REFERÊNCIA</span>
+      <button class="btn-small" onclick="limparTudo(1)">Limpar</button>
     </div>
 
     <div class="btn-group">
@@ -217,23 +202,32 @@
       <input type="file" id="gal-1" accept="image/*">
     </div>
 
-    <div id="status-1" class="status">Carregue a imagem da etiqueta para detectar os caracteres.</div>
+    <div id="status-1" class="status">Carregue a imagem e arraste o dedo sobre os caracteres desejados.</div>
 
-    <div id="stage-1" class="img-stage">
-      <img id="img-1" alt="Etiqueta 1">
-      <div id="layer-1" class="char-layer"></div>
+    <div id="box-1" class="canvas-box">
+      <canvas id="canvas-1"></canvas>
     </div>
 
-    <div class="selected-preview">
-      <span id="texto-1">Nenhum caractere selecionado</span>
+    <div id="crop-box-1" class="crop-preview-area">
+      <span>Trecho recortado pelo usuário:</span>
+      <img id="crop-img-1" alt="Recorte 1">
+    </div>
+
+    <div class="btn-group" id="ctrl-1" style="display:none; margin-top:8px;">
+      <button class="btn btn-action" onclick="lerSomenteRecorte(1)">🔍 Ler Trecho Selecionado</button>
+    </div>
+
+    <div class="result-input-group">
+      <label>Caracteres lidos do recorte (editável):</label>
+      <input type="text" id="texto-1" placeholder="O texto aparecerá aqui após você selecionar...">
     </div>
   </div>
 
   <!-- BLOCO 2: COMPARAÇÃO -->
   <div class="card">
     <div class="card-header">
-      <span>2. CARACTERES PARA COMPARAR</span>
-      <button class="btn-clear" onclick="limparSelecao(2)">Limpar Seleção</button>
+      <span>2. ETIQUETA PARA COMPARAR</span>
+      <button class="btn-small" onclick="limparTudo(2)">Limpar</button>
     </div>
 
     <div class="btn-group">
@@ -243,46 +237,233 @@
       <label for="gal-2" class="btn btn-secondary">🖼️ Galeria</label>
       <input type="file" id="gal-2" accept="image/*">
 
-      <button class="btn btn-secondary" onclick="usarMesmaImagem()">📋 Mesma Foto</button>
+      <button class="btn btn-secondary" onclick="copiarFoto1()">📋 Mesma Foto</button>
     </div>
 
     <div id="status-2" class="status">Carregue a segunda foto ou use a mesma imagem acima.</div>
 
-    <div id="stage-2" class="img-stage">
-      <img id="img-2" alt="Etiqueta 2">
-      <div id="layer-2" class="char-layer"></div>
+    <div id="box-2" class="canvas-box">
+      <canvas id="canvas-2"></canvas>
     </div>
 
-    <div class="selected-preview">
-      <span id="texto-2">Nenhum caractere selecionado</span>
+    <div id="crop-box-2" class="crop-preview-area">
+      <span>Trecho recortado pelo usuário:</span>
+      <img id="crop-img-2" alt="Recorte 2">
+    </div>
+
+    <div class="btn-group" id="ctrl-2" style="display:none; margin-top:8px;">
+      <button class="btn btn-action" onclick="lerSomenteRecorte(2)">🔍 Ler Trecho Selecionado</button>
+    </div>
+
+    <div class="result-input-group">
+      <label>Caracteres para comparar (editável):</label>
+      <input type="text" id="texto-2" placeholder="Selecione os caracteres na segunda imagem...">
     </div>
   </div>
 
-  <!-- BOTÃO E RESULTADO DA COMPARAÇÃO -->
+  <!-- COMPARAÇÃO FINAL -->
   <div class="card">
-    <button class="btn btn-success" style="width:100%; font-size:1rem;" onclick="compararCaracteres()">
-      ✅ Comparar Caracteres Selecionados
+    <button class="btn btn-success" style="width:100%; font-size:1rem;" onclick="compararTextos()">
+      ✅ Comparar Seleções
     </button>
-    <div id="resultado" class="resultado-box"></div>
+    <div id="resultado" class="comparacao-box"></div>
   </div>
 </div>
 
 <script>
-  const appState = {
-    1: { symbols: [], selectedIndices: [] },
-    2: { symbols: [], selectedIndices: [] }
+  const state = {
+    1: { img: new Image(), drawing: false, startX: 0, startY: 0, curX: 0, curY: 0, selection: null },
+    2: { img: new Image(), drawing: false, startX: 0, startY: 0, curX: 0, curY: 0, selection: null }
   };
 
-  function preprocessarImagem(imgElement) {
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
-    canvas.width = imgElement.naturalWidth;
-    canvas.height = imgElement.naturalHeight;
-    ctx.drawImage(imgElement, 0, 0);
+  function inicializarCanvas(id) {
+    const canvas = document.getElementById(`canvas-${id}`);
+    const st = state[id];
 
-    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    function getCoords(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: (clientX - rect.left) * (canvas.width / rect.width),
+        y: (clientY - rect.top) * (canvas.height / rect.height)
+      };
+    }
+
+    function onStart(x, y) {
+      st.drawing = true;
+      st.startX = x;
+      st.startY = y;
+      st.curX = x;
+      st.curY = y;
+    }
+
+    function onMove(x, y) {
+      if (!st.drawing) return;
+      st.curX = x;
+      st.curY = y;
+      desenharCanvas(id);
+    }
+
+    function onEnd() {
+      if (!st.drawing) return;
+      st.drawing = false;
+
+      const x = Math.min(st.startX, st.curX);
+      const y = Math.min(st.startY, st.curY);
+      const w = Math.abs(st.curX - st.startX);
+      const h = Math.abs(st.curY - st.startY);
+
+      if (w > 10 && h > 10) {
+        st.selection = { x, y, w, h };
+        mostrarPreviewRecorte(id);
+        document.getElementById(`status-${id}`).textContent = 'Trecho selecionado! Toque em "Ler Trecho Selecionado".';
+      }
+    }
+
+    // Touch (Celular)
+    canvas.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      const t = e.touches[0];
+      const p = getCoords(t.clientX, t.clientY);
+      onStart(p.x, p.y);
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      const t = e.touches[0];
+      const p = getCoords(t.clientX, t.clientY);
+      onMove(p.x, p.y);
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      onEnd();
+    }, { passive: false });
+
+    // Mouse (Desktop)
+    canvas.addEventListener('mousedown', (e) => {
+      const p = getCoords(e.clientX, e.clientY);
+      onStart(p.x, p.y);
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+      const p = getCoords(e.clientX, e.clientY);
+      onMove(p.x, p.y);
+    });
+
+    canvas.addEventListener('mouseup', onEnd);
+  }
+
+  function desenharCanvas(id) {
+    const canvas = document.getElementById(`canvas-${id}`);
+    const ctx = canvas.getContext('2d');
+    const st = state[id];
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(st.img, 0, 0);
+
+    const x = st.drawing ? Math.min(st.startX, st.curX) : (st.selection ? st.selection.x : 0);
+    const y = st.drawing ? Math.min(st.startY, st.curY) : (st.selection ? st.selection.y : 0);
+    const w = st.drawing ? Math.abs(st.curX - st.startX) : (st.selection ? st.selection.w : 0);
+    const h = st.drawing ? Math.abs(st.curY - st.startY) : (st.selection ? st.selection.h : 0);
+
+    if (w > 0 && h > 0) {
+      // Escurece o restante da imagem para destacar somente o que o usuário escolheu
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+      ctx.fillRect(0, 0, canvas.width, y);
+      ctx.fillRect(0, y + h, canvas.width, canvas.height - (y + h));
+      ctx.fillRect(0, y, x, h);
+      ctx.fillRect(x + w, y, canvas.width - (x + w), h);
+
+      // Borda da seleção
+      ctx.strokeStyle = '#00e676';
+      ctx.lineWidth = Math.max(4, canvas.width * 0.005);
+      ctx.strokeRect(x, y, w, h);
+    }
+  }
+
+  function mostrarPreviewRecorte(id) {
+    const st = state[id];
+    if (!st.selection) return;
+
+    const cropCanvas = document.createElement('canvas');
+    cropCanvas.width = st.selection.w;
+    cropCanvas.height = st.selection.h;
+    const cropCtx = cropCanvas.getContext('2d');
+
+    cropCtx.drawImage(
+      st.img,
+      st.selection.x, st.selection.y, st.selection.w, st.selection.h,
+      0, 0, st.selection.w, st.selection.h
+    );
+
+    document.getElementById(`crop-img-${id}`).src = cropCanvas.toDataURL('image/png');
+    document.getElementById(`crop-box-${id}`).style.display = 'block';
+  }
+
+  // Carrega a imagem SEM executar OCR automático
+  function abrirImagem(id, dataUrl) {
+    const st = state[id];
+    const canvas = document.getElementById(`canvas-${id}`);
+
+    st.img.onload = () => {
+      canvas.width = st.img.naturalWidth;
+      canvas.height = st.img.naturalHeight;
+      st.selection = null;
+      desenharCanvas(id);
+
+      document.getElementById(`box-${id}`).style.display = 'block';
+      document.getElementById(`ctrl-${id}`).style.display = 'flex';
+      document.getElementById(`crop-box-${id}`).style.display = 'none';
+      document.getElementById(`status-${id}`).textContent = '👆 Arraste o dedo sobre os caracteres que deseja comparar.';
+    };
+    st.img.src = dataUrl;
+  }
+
+  function copiarFoto1() {
+    if (!state[1].img.src) {
+      document.getElementById('status-2').textContent = 'Carregue a primeira imagem antes.';
+      return;
+    }
+    abrirImagem(2, state[1].img.src);
+  }
+
+  function limparTudo(id) {
+    state[id].selection = null;
+    document.getElementById(`texto-${id}`).value = '';
+    document.getElementById(`crop-box-${id}`).style.display = 'none';
+    if (state[id].img.src) {
+      desenharCanvas(id);
+      document.getElementById(`status-${id}`).textContent = 'Seleção limpa. Arraste o dedo novamente.';
+    }
+  }
+
+  // Executa OCR EXCLUSIVAMENTE no retângulo recortado pelo usuário
+  async function lerSomenteRecorte(id) {
+    const st = state[id];
+    const statusEl = document.getElementById(`status-${id}`);
+
+    if (!st.selection) {
+      statusEl.textContent = '⚠️ Desenhe com o dedo sobre os caracteres antes de ler.';
+      return;
+    }
+
+    statusEl.textContent = '⏳ Lendo apenas o trecho recortado...';
+
+    const cropCanvas = document.createElement('canvas');
+    cropCanvas.width = st.selection.w;
+    cropCanvas.height = st.selection.h;
+    const cropCtx = cropCanvas.getContext('2d');
+
+    cropCtx.drawImage(
+      st.img,
+      st.selection.x, st.selection.y, st.selection.w, st.selection.h,
+      0, 0, st.selection.w, st.selection.h
+    );
+
+    // Pré-processamento de contraste somente no recorte
+    const imgData = cropCtx.getImageData(0, 0, cropCanvas.width, cropCanvas.height);
     const data = imgData.data;
-    const contrast = 45;
+    const contrast = 50;
     const factor = (259 * (contrast + 255)) / (255 * (259 - contrast));
 
     for (let i = 0; i < data.length; i += 4) {
@@ -290,257 +471,73 @@
       const val = Math.min(255, Math.max(0, factor * (gray - 128) + 128));
       data[i] = data[i + 1] = data[i + 2] = val;
     }
+    cropCtx.putImageData(imgData, 0, 0);
 
-    ctx.putImageData(imgData, 0, 0);
-    return canvas;
-  }
-
-  async function processarEtiqueta(id, src) {
-    const imgEl = document.getElementById(`img-${id}`);
-    const stageEl = document.getElementById(`stage-${id}`);
-    const layerEl = document.getElementById(`layer-${id}`);
-    const statusEl = document.getElementById(`status-${id}`);
-
-    imgEl.onload = async () => {
-      stageEl.style.display = 'block';
-      layerEl.innerHTML = '';
-      appState[id].symbols = [];
-      appState[id].selectedIndices = [];
-      atualizarTextoSelecionado(id);
-
-      statusEl.textContent = '⏳ Mapeando cada caractere na imagem...';
-
-      try {
-        const processed = preprocessarImagem(imgEl);
-        const result = await Tesseract.recognize(processed, 'eng', {
-          tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-:',
-          logger: m => {
-            if (m.status === 'recognizing text') {
-              statusEl.textContent = `Mapeando caracteres: ${Math.round(m.progress * 100)}%`;
-            }
-          }
-        });
-
-        // Extrai cada caractere individual (symbols) com suas coordenadas exatas
-        const rawSymbols = result.data.symbols || [];
-        const validSymbols = rawSymbols.filter(s => {
-          const ch = s.text.replace(/[^A-Z0-9\-:]/gi, '');
-          return ch.length === 1;
-        });
-
-        appState[id].symbols = validSymbols;
-        desenharCaixasCaracteres(id);
-
-        statusEl.textContent = validSymbols.length > 0
-          ? `👆 Toque ou deslize o dedo sobre os caracteres desejados (${validSymbols.length} detectados).`
-          : 'Nenhum caractere nítido detectado. Aproxime mais a câmera.';
-      } catch (err) {
-        console.error(err);
-        statusEl.textContent = 'Erro ao processar a imagem.';
-      }
-    };
-
-    imgEl.src = src;
-  }
-
-  function desenharCaixasCaracteres(id) {
-    const imgEl = document.getElementById(`img-${id}`);
-    const layerEl = document.getElementById(`layer-${id}`);
-    layerEl.innerHTML = '';
-
-    const wTotal = imgEl.naturalWidth;
-    const hTotal = imgEl.naturalHeight;
-
-    appState[id].symbols.forEach((sym, index) => {
-      const { x0, y0, x1, y1 } = sym.bbox;
-      const charText = sym.text.toUpperCase();
-
-      const box = document.createElement('div');
-      box.className = 'char-box';
-      box.dataset.index = index;
-      box.title = charText;
-
-      // Margem leve de expansão para facilitar o toque do dedo em letras estreitas (ex: '1' ou 'I')
-      const padX = Math.max(2, (x1 - x0) * 0.15);
-      const padY = Math.max(2, (y1 - y0) * 0.15);
-
-      const leftPct = (Math.max(0, x0 - padX) / wTotal) * 100;
-      const topPct = (Math.max(0, y0 - padY) / hTotal) * 100;
-      const widthPct = (Math.min(wTotal, (x1 - x0) + padX * 2) / wTotal) * 100;
-      const heightPct = (Math.min(hTotal, (y1 - y0) + padY * 2) / hTotal) * 100;
-
-      box.style.left = `${leftPct}%`;
-      box.style.top = `${topPct}%`;
-      box.style.width = `${widthPct}%`;
-      box.style.height = `${heightPct}%`;
-
-      // Toque simples alterna o caractere
-      box.addEventListener('click', () => {
-        alternarCaractere(id, index);
+    try {
+      const { data: { text } } = await Tesseract.recognize(cropCanvas, 'eng', {
+        tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-:'
       });
 
-      layerEl.appendChild(box);
-    });
+      const resultadoLimpo = text.replace(/\s+/g, '').trim().toUpperCase();
+      document.getElementById(`texto-${id}`).value = resultadoLimpo;
 
-    configurarDeslizeDedo(id, layerEl);
-  }
-
-  // Permite passar o dedo continuamente sobre uma sequência de caracteres (ex: arrastar sobre o SN)
-  function configurarDeslizeDedo(id, layerEl) {
-    let isSwiping = false;
-    let swipeMode = 'select'; // 'select' ou 'deselect'
-
-    layerEl.addEventListener('touchstart', (e) => {
-      isSwiping = true;
-      const touch = e.touches[0];
-      const target = document.elementFromPoint(touch.clientX, touch.clientY);
-      if (target && target.classList.contains('char-box')) {
-        const idx = parseInt(target.dataset.index, 10);
-        swipeMode = appState[id].selectedIndices.includes(idx) ? 'deselect' : 'select';
-        aplicarModoCaractere(id, idx, swipeMode);
-      }
-    }, { passive: true });
-
-    layerEl.addEventListener('touchmove', (e) => {
-      if (!isSwiping) return;
-      e.preventDefault();
-      const touch = e.touches[0];
-      const target = document.elementFromPoint(touch.clientX, touch.clientY);
-      if (target && target.classList.contains('char-box')) {
-        const idx = parseInt(target.dataset.index, 10);
-        aplicarModoCaractere(id, idx, swipeMode);
-      }
-    }, { passive: false });
-
-    layerEl.addEventListener('touchend', () => {
-      isSwiping = false;
-    });
-  }
-
-  function aplicarModoCaractere(id, index, mode) {
-    const lista = appState[id].selectedIndices;
-    const pos = lista.indexOf(index);
-
-    if (mode === 'select' && pos === -1) {
-      lista.push(index);
-    } else if (mode === 'deselect' && pos !== -1) {
-      lista.splice(pos, 1);
+      statusEl.textContent = resultadoLimpo
+        ? `✅ Lido: ${resultadoLimpo}`
+        : '⚠️ Nenhum caractere reconhecido no recorte. Tente ajustar a seleção.';
+    } catch (err) {
+      console.error(err);
+      statusEl.textContent = 'Erro ao ler o recorte.';
     }
-
-    sincronizarVisual(id);
   }
 
-  function alternarCaractere(id, index) {
-    const lista = appState[id].selectedIndices;
-    const pos = lista.indexOf(index);
-    if (pos === -1) {
-      lista.push(index);
-    } else {
-      lista.splice(pos, 1);
-    }
-    sincronizarVisual(id);
-  }
+  function compararTextos() {
+    const t1 = document.getElementById('texto-1').value.trim().toUpperCase();
+    const t2 = document.getElementById('texto-2').value.trim().toUpperCase();
+    const resDiv = document.getElementById('resultado');
 
-  function sincronizarVisual(id) {
-    const layerEl = document.getElementById(`layer-${id}`);
-    const boxes = layerEl.querySelectorAll('.char-box');
-    const selecionados = appState[id].selectedIndices;
-
-    boxes.forEach(box => {
-      const idx = parseInt(box.dataset.index, 10);
-      if (selecionados.includes(idx)) {
-        box.classList.add('selected');
-      } else {
-        box.classList.remove('selected');
-      }
-    });
-
-    atualizarTextoSelecionado(id);
-  }
-
-  function atualizarTextoSelecionado(id) {
-    const spanEl = document.getElementById(`texto-${id}`);
-    const syms = appState[id].symbols;
-    // Ordena os índices pela ordem de leitura na etiqueta (esquerda para direita)
-    const ordenados = [...appState[id].selectedIndices].sort((a, b) => a - b);
-
-    if (ordenados.length === 0) {
-      spanEl.textContent = 'Nenhum caractere selecionado';
-      spanEl.style.color = '#888';
+    if (!t1 || !t2) {
+      resDiv.style.display = 'block';
+      resDiv.innerHTML = '<span style="color:#ffab40;">Selecione e leia os dois trechos antes de comparar.</span>';
       return;
     }
 
-    const textoFinal = ordenados.map(idx => syms[idx].text.toUpperCase()).join('');
-    spanEl.textContent = textoFinal;
-    spanEl.style.color = '#00e676';
-  }
-
-  function limparSelecao(id) {
-    appState[id].selectedIndices = [];
-    sincronizarVisual(id);
-  }
-
-  function usarMesmaImagem() {
-    const img1Src = document.getElementById('img-1').src;
-    if (!img1Src) {
-      document.getElementById('status-2').textContent = 'Carregue a primeira imagem antes.';
-      return;
-    }
-    processarEtiqueta(2, img1Src);
-  }
-
-  function compararCaracteres() {
-    const s1 = [...appState[1].selectedIndices].sort((a, b) => a - b)
-      .map(i => appState[1].symbols[i].text.toUpperCase()).join('');
-
-    const s2 = [...appState[2].selectedIndices].sort((a, b) => a - b)
-      .map(i => appState[2].symbols[i].text.toUpperCase()).join('');
-
-    const resEl = document.getElementById('resultado');
-
-    if (!s1 || !s2) {
-      resEl.style.display = 'block';
-      resEl.innerHTML = '<span style="color:#ffab40;">Selecione os caracteres nas duas áreas antes de comparar.</span>';
-      return;
-    }
-
-    const maxLen = Math.max(s1.length, s2.length);
+    const maxLen = Math.max(t1.length, t2.length);
     let iguais = 0;
-    let htmlComp = '';
+    let html = '';
 
     for (let i = 0; i < maxLen; i++) {
-      const c1 = s1[i] || '';
-      const c2 = s2[i] || '';
+      const c1 = t1[i] || '';
+      const c2 = t2[i] || '';
 
       if (c1 === c2 && c1 !== '') {
-        htmlComp += `<span class="match">${c2}</span>`;
+        html += `<span class="match">${c2}</span>`;
         iguais++;
       } else {
-        htmlComp += `<span class="diff">${c2 || '∅'}</span>`;
+        html += `<span class="diff">${c2 || '∅'}</span>`;
       }
     }
 
     const pct = Math.round((iguais / maxLen) * 100);
     const exato = pct === 100;
 
-    resEl.style.display = 'block';
-    resEl.innerHTML = `
+    resDiv.style.display = 'block';
+    resDiv.innerHTML = `
       <div style="margin-bottom:6px; font-size:0.9rem; color:${exato ? '#00e676' : '#ff5252'}; font-weight:bold;">
-        ${exato ? '✔ CARACTERES IDÊNTICOS (100%)' : `✖ DIVERGÊNCIA (${pct}%)`}
+        ${exato ? '✔ IDÊNTICOS (100%)' : `✖ DIVERGÊNCIA (${pct}%)`}
       </div>
-      <div style="font-size:0.85rem; color:#aaa;">Ref (${s1.length} chars): ${s1}</div>
-      <div style="margin-top:4px;">Cmp (${s2.length} chars): ${htmlComp}</div>
+      <div style="font-size:0.85rem; color:#aaa;">Ref (${t1.length} chars): ${t1}</div>
+      <div style="margin-top:4px;">Cmp (${t2.length} chars): ${html}</div>
     `;
   }
 
-  // Vincula inputs de câmera e galeria
   [1, 2].forEach(id => {
+    inicializarCanvas(id);
     ['cam', 'gal'].forEach(tipo => {
       document.getElementById(`${tipo}-${id}`).addEventListener('change', (e) => {
         const file = e.target.files[0];
         if (!file) return;
         const reader = new FileReader();
-        reader.onload = (ev) => processarEtiqueta(id, ev.target.result);
+        reader.onload = (ev) => abrirImagem(id, ev.target.result);
         reader.readAsDataURL(file);
       });
     });
