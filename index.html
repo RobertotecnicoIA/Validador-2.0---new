@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>Validador de Etiquetas - Recorte Manual Touch</title>
+  <title>Validador de Etiquetas - Apenas Letras e Números</title>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
     * {
@@ -98,7 +98,6 @@
       min-height: 18px;
     }
 
-    /* Área de seleção livre por toque */
     .canvas-box {
       position: relative;
       width: 100%;
@@ -107,7 +106,7 @@
       background: #000;
       overflow: hidden;
       display: none;
-      touch-action: none; /* Bloqueia rolagem enquanto o usuário desenha a seleção */
+      touch-action: none;
     }
 
     canvas {
@@ -116,7 +115,6 @@
       display: block;
     }
 
-    /* Pré-visualização do recorte exato que será lido */
     .crop-preview-area {
       display: none;
       margin-top: 10px;
@@ -185,7 +183,7 @@
 <body>
 
 <div class="container">
-  <h1>Validador Manual por Seleção</h1>
+  <h1>Validador Manual (Letras e Números)</h1>
 
   <!-- BLOCO 1: REFERÊNCIA -->
   <div class="card">
@@ -202,7 +200,7 @@
       <input type="file" id="gal-1" accept="image/*">
     </div>
 
-    <div id="status-1" class="status">Carregue a imagem e arraste o dedo sobre os caracteres desejados.</div>
+    <div id="status-1" class="status">Carregue a imagem e arraste o dedo sobre as letras/números desejados.</div>
 
     <div id="box-1" class="canvas-box">
       <canvas id="canvas-1"></canvas>
@@ -218,8 +216,8 @@
     </div>
 
     <div class="result-input-group">
-      <label>Caracteres lidos do recorte (editável):</label>
-      <input type="text" id="texto-1" placeholder="O texto aparecerá aqui após você selecionar...">
+      <label>Letras e números lidos do recorte (editável):</label>
+      <input type="text" id="texto-1" placeholder="Apenas letras e números aparecerão aqui...">
     </div>
   </div>
 
@@ -256,7 +254,7 @@
     </div>
 
     <div class="result-input-group">
-      <label>Caracteres para comparar (editável):</label>
+      <label>Letras e números para comparar (editável):</label>
       <input type="text" id="texto-2" placeholder="Selecione os caracteres na segunda imagem...">
     </div>
   </div>
@@ -319,7 +317,6 @@
       }
     }
 
-    // Touch (Celular)
     canvas.addEventListener('touchstart', (e) => {
       e.preventDefault();
       const t = e.touches[0];
@@ -339,7 +336,6 @@
       onEnd();
     }, { passive: false });
 
-    // Mouse (Desktop)
     canvas.addEventListener('mousedown', (e) => {
       const p = getCoords(e.clientX, e.clientY);
       onStart(p.x, p.y);
@@ -367,14 +363,12 @@
     const h = st.drawing ? Math.abs(st.curY - st.startY) : (st.selection ? st.selection.h : 0);
 
     if (w > 0 && h > 0) {
-      // Escurece o restante da imagem para destacar somente o que o usuário escolheu
       ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
       ctx.fillRect(0, 0, canvas.width, y);
       ctx.fillRect(0, y + h, canvas.width, canvas.height - (y + h));
       ctx.fillRect(0, y, x, h);
       ctx.fillRect(x + w, y, canvas.width - (x + w), h);
 
-      // Borda da seleção
       ctx.strokeStyle = '#00e676';
       ctx.lineWidth = Math.max(4, canvas.width * 0.005);
       ctx.strokeRect(x, y, w, h);
@@ -400,7 +394,6 @@
     document.getElementById(`crop-box-${id}`).style.display = 'block';
   }
 
-  // Carrega a imagem SEM executar OCR automático
   function abrirImagem(id, dataUrl) {
     const st = state[id];
     const canvas = document.getElementById(`canvas-${id}`);
@@ -414,7 +407,7 @@
       document.getElementById(`box-${id}`).style.display = 'block';
       document.getElementById(`ctrl-${id}`).style.display = 'flex';
       document.getElementById(`crop-box-${id}`).style.display = 'none';
-      document.getElementById(`status-${id}`).textContent = '👆 Arraste o dedo sobre os caracteres que deseja comparar.';
+      document.getElementById(`status-${id}`).textContent = '👆 Arraste o dedo sobre as letras e números desejados.';
     };
     st.img.src = dataUrl;
   }
@@ -437,17 +430,62 @@
     }
   }
 
-  // Executa OCR EXCLUSIVAMENTE no retângulo recortado pelo usuário
+  // Verifica se o recorte é predominantemente código de barras ou QR Code
+  function isBarcodeOrQR(canvas) {
+    const ctx = canvas.getContext('2d');
+    const { width, height } = canvas;
+    const data = ctx.getImageData(0, 0, width, height).data;
+
+    let transicoesHorizontais = 0;
+    let transicoesVerticais = 0;
+    let amostras = 0;
+
+    // Amostra linhas e colunas para detectar densidade de barras paralelas ou grade de QR Code
+    for (let y = 2; y < height - 2; y += 3) {
+      let prevBin = data[(y * width) * 4] > 128;
+      for (let x = 1; x < width; x++) {
+        const curBin = data[(y * width + x) * 4] > 128;
+        if (curBin !== prevBin) {
+          transicoesHorizontais++;
+          prevBin = curBin;
+        }
+        amostras++;
+      }
+    }
+
+    for (let x = 2; x < width - 2; x += 3) {
+      let prevBin = data[x * 4] > 128;
+      for (let y = 1; y < height; y++) {
+        const curBin = data[(y * width + x) * 4] > 128;
+        if (curBin !== prevBin) {
+          transicoesVerticais++;
+          prevBin = curBin;
+        }
+      }
+    }
+
+    const densidadeH = transicoesHorizontais / Math.max(1, amostras);
+    const densidadeV = transicoesVerticais / Math.max(1, amostras);
+
+    // Códigos de barras possuem altíssima alternância horizontal e baixíssima vertical;
+    // QR Codes possuem alta alternância em ambas as direções.
+    const ehCodigoDeBarras = densidadeH > 0.22 && densidadeV < 0.04;
+    const ehQRCode = densidadeH > 0.20 && densidadeV > 0.20;
+
+    return ehCodigoDeBarras || ehQRCode;
+  }
+
+  // Executa OCR EXCLUSIVAMENTE para letras (A-Z) e números (0-9)
   async function lerSomenteRecorte(id) {
     const st = state[id];
     const statusEl = document.getElementById(`status-${id}`);
 
     if (!st.selection) {
-      statusEl.textContent = '⚠️ Desenhe com o dedo sobre os caracteres antes de ler.';
+      statusEl.textContent = '⚠️ Desenhe com o dedo sobre as letras ou números antes de ler.';
       return;
     }
 
-    statusEl.textContent = '⏳ Lendo apenas o trecho recortado...';
+    statusEl.textContent = '⏳ Verificando e lendo apenas letras e números...';
 
     const cropCanvas = document.createElement('canvas');
     cropCanvas.width = st.selection.w;
@@ -460,7 +498,7 @@
       0, 0, st.selection.w, st.selection.h
     );
 
-    // Pré-processamento de contraste somente no recorte
+    // Pré-processamento de contraste e escala de cinza
     const imgData = cropCtx.getImageData(0, 0, cropCanvas.width, cropCanvas.height);
     const data = imgData.data;
     const contrast = 50;
@@ -473,26 +511,44 @@
     }
     cropCtx.putImageData(imgData, 0, 0);
 
+    // Bloqueia leitura caso o usuário tenha selecionado código de barras ou QR Code
+    if (isBarcodeOrQR(cropCanvas)) {
+      document.getElementById(`texto-${id}`).value = '';
+      statusEl.textContent = '🚫 Código de barras ou QR Code ignorado. Selecione apenas letras e números.';
+      return;
+    }
+
     try {
       const { data: { text } } = await Tesseract.recognize(cropCanvas, 'eng', {
-        tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-:'
+        // Restringe estritamente a letras maiúsculas e números (sem símbolos, barras ou pontuação)
+        tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',
+        // Modo de linha única de texto (PSM 7), evita interpretar barras verticais como "I" ou "1"
+        tessedit_pageseg_mode: '7'
       });
 
-      const resultadoLimpo = text.replace(/\s+/g, '').trim().toUpperCase();
-      document.getElementById(`texto-${id}`).value = resultadoLimpo;
+      // Filtro final garante que apenas [A-Z0-9] permaneçam
+      const apenasLetrasENumeros = text.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      document.getElementById(`texto-${id}`).value = apenasLetrasENumeros;
 
-      statusEl.textContent = resultadoLimpo
-        ? `✅ Lido: ${resultadoLimpo}`
-        : '⚠️ Nenhum caractere reconhecido no recorte. Tente ajustar a seleção.';
+      statusEl.textContent = apenasLetrasENumeros
+        ? `✅ Lido: ${apenasLetrasENumeros}`
+        : '⚠️ Nenhuma letra ou número válido encontrado nesse recorte.';
     } catch (err) {
       console.error(err);
       statusEl.textContent = 'Erro ao ler o recorte.';
     }
   }
 
+  // Filtra também caso o usuário edite manualmente o campo
+  ['texto-1', 'texto-2'].forEach(inputId => {
+    document.getElementById(inputId).addEventListener('input', (e) => {
+      e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    });
+  });
+
   function compararTextos() {
-    const t1 = document.getElementById('texto-1').value.trim().toUpperCase();
-    const t2 = document.getElementById('texto-2').value.trim().toUpperCase();
+    const t1 = document.getElementById('texto-1').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const t2 = document.getElementById('texto-2').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     const resDiv = document.getElementById('resultado');
 
     if (!t1 || !t2) {
