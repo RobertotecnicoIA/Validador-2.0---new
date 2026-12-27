@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>Validador de Etiquetas - Seleção por Toque</title>
+  <title>Validador de Etiquetas - Seleção Touch</title>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
     * {
@@ -18,7 +18,7 @@
     body {
       background-color: #121212;
       color: #f0f0f0;
-      padding: 16px;
+      padding: 14px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -31,7 +31,7 @@
     }
 
     h1 {
-      font-size: 1.3rem;
+      font-size: 1.25rem;
       margin-bottom: 12px;
       text-align: center;
       color: #00e676;
@@ -42,389 +42,443 @@
       border: 1px solid #333;
       border-radius: 10px;
       padding: 14px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
+    }
+
+    .step-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #00e676;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
 
     .btn-group {
       display: flex;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
-      margin-bottom: 12px;
     }
 
     .btn {
       flex: 1;
-      min-width: 140px;
-      padding: 12px;
-      font-size: 0.95rem;
+      min-width: 130px;
+      padding: 11px;
+      font-size: 0.9rem;
       font-weight: 600;
       border: none;
       border-radius: 8px;
       cursor: pointer;
       text-align: center;
-      transition: background 0.2s;
     }
 
     .btn-primary { background: #2979ff; color: #fff; }
-    .btn-primary:active { background: #1565c0; }
-
     .btn-secondary { background: #424242; color: #fff; }
-    .btn-secondary:active { background: #616161; }
-
     .btn-success { background: #00c853; color: #000; }
-    .btn-success:active { background: #009624; }
+    .btn-warning { background: #ff9100; color: #000; }
 
-    input[type="file"] {
-      display: none;
-    }
+    input[type="file"] { display: none; }
 
     .status {
-      font-size: 0.9rem;
+      font-size: 0.85rem;
       color: #ffab40;
-      margin-bottom: 10px;
+      margin: 8px 0;
       text-align: center;
-      min-height: 20px;
+      min-height: 18px;
     }
 
-    /* Área da imagem com caixas sobrepostas */
-    #image-wrapper {
+    /* Área de desenho por toque */
+    .canvas-wrapper {
       position: relative;
       width: 100%;
-      overflow: hidden;
       border-radius: 8px;
-      border: 1px solid #444;
+      border: 2px dashed #555;
       background: #000;
+      overflow: hidden;
       display: none;
+      touch-action: none; /* Impede rolagem da página ao arrastar o dedo na imagem */
     }
 
-    #preview-img {
+    canvas {
       width: 100%;
       height: auto;
       display: block;
     }
 
-    #overlay-layer {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
+    .field-box {
+      margin-top: 10px;
     }
 
-    .word-box {
-      position: absolute;
-      border: 2px solid rgba(0, 230, 118, 0.85);
-      background-color: rgba(0, 230, 118, 0.15);
-      border-radius: 4px;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .word-box.selected {
-      border: 2.5px solid #ffea00;
-      background-color: rgba(255, 234, 0, 0.35);
-      box-shadow: 0 0 8px rgba(255, 234, 0, 0.8);
-    }
-
-    .field-group {
-      margin-bottom: 10px;
-    }
-
-    .field-group label {
+    .field-box label {
       display: block;
-      font-size: 0.85rem;
-      color: #aaa;
+      font-size: 0.8rem;
+      color: #bbb;
       margin-bottom: 4px;
     }
 
-    .field-row {
+    .input-row {
       display: flex;
-      gap: 8px;
+      gap: 6px;
     }
 
-    .field-row input {
+    .input-row input {
       flex: 1;
       padding: 10px;
       font-size: 1rem;
       font-family: monospace;
-      background: #2c2c2c;
+      background: #2b2b2b;
       border: 1px solid #555;
       border-radius: 6px;
       color: #fff;
+      text-transform: uppercase;
     }
 
-    .field-row input:focus {
-      outline: none;
-      border-color: #00e676;
-    }
-
-    .active-target {
-      border-color: #ffea00 !important;
-      background: #333322 !important;
-    }
-
-    .hint {
-      font-size: 0.8rem;
-      color: #9e9e9e;
-      margin-top: 6px;
-    }
-
-    .comparacao-box {
+    .resultado-box {
       margin-top: 12px;
-      padding: 10px;
+      padding: 12px;
       background: #252525;
-      border-radius: 6px;
+      border-radius: 8px;
+      border: 1px solid #444;
       font-family: monospace;
-      font-size: 1.05rem;
+      font-size: 1.1rem;
       word-break: break-all;
+      display: none;
     }
 
     .match { color: #00e676; font-weight: bold; }
-    .diff { color: #ff5252; font-weight: bold; text-decoration: underline; }
+    .diff { color: #ff5252; font-weight: bold; background: rgba(255, 82, 82, 0.15); padding: 0 2px; border-radius: 3px; }
   </style>
 </head>
 <body>
 
 <div class="container">
-  <h1>Leitor de Etiquetas por Toque</h1>
+  <h1>Comparador com Seleção por Toque</h1>
 
+  <!-- BLOCO 1: ETIQUETA REFERÊNCIA -->
   <div class="card">
+    <div class="step-title">
+      <span>1. ETIQUETA DE REFERÊNCIA</span>
+      <span id="badge-1" style="font-size:0.75rem; color:#aaa;">Aguardando imagem</span>
+    </div>
+
     <div class="btn-group">
-      <label for="camera-input" class="btn btn-primary">📷 Tirar Foto</label>
-      <input type="file" id="camera-input" accept="image/*" capture="environment">
+      <label for="cam-1" class="btn btn-primary">📷 Câmera</label>
+      <input type="file" id="cam-1" accept="image/*" capture="environment">
 
-      <label for="gallery-input" class="btn btn-secondary">🖼️ Galeria</label>
-      <input type="file" id="gallery-input" accept="image/*">
+      <label for="gal-1" class="btn btn-secondary">🖼️ Galeria</label>
+      <input type="file" id="gal-1" accept="image/*">
     </div>
 
-    <div id="status" class="status">Tire uma foto ou selecione uma imagem da etiqueta.</div>
+    <div id="status-1" class="status"></div>
 
-    <div id="image-wrapper">
-      <img id="preview-img" alt="Etiqueta">
-      <div id="overlay-layer"></div>
+    <div id="wrap-1" class="canvas-wrapper">
+      <canvas id="canvas-1"></canvas>
     </div>
-    <p class="hint" id="hint-text" style="display:none;">
-      Toque nas caixas verdes sobre a imagem para preencher o campo ativo abaixo.
-    </p>
+
+    <div class="btn-group" id="actions-1" style="display:none; margin-top:8px;">
+      <button class="btn btn-warning" onclick="lerAreaSelecionada(1)">🔍 Ler Área Selecionada</button>
+      <button class="btn btn-secondary" onclick="limparSelecao(1)">Limpar Caixa</button>
+    </div>
+
+    <div class="field-box">
+      <label>Valor extraído (ou digite/edite manualmente):</label>
+      <div class="input-row">
+        <input type="text" id="valor-1" placeholder="Arraste o dedo sobre o SN ou PN...">
+      </div>
+    </div>
   </div>
 
+  <!-- BLOCO 2: ETIQUETA A VALIDAR -->
   <div class="card">
-    <div class="field-group">
-      <label>1. Campo Referência (toque no input para ativar)</label>
-      <div class="field-row">
-        <input type="text" id="campo1" class="active-target" placeholder="Toque num texto da imagem...">
-        <button class="btn-secondary" style="padding: 0 12px; border-radius: 6px; border:none; cursor:pointer;" onclick="limparCampo('campo1')">Limpar</button>
-      </div>
+    <div class="step-title">
+      <span>2. ETIQUETA PARA COMPARAR</span>
+      <span id="badge-2" style="font-size:0.75rem; color:#aaa;">Opcional: use a mesma foto</span>
     </div>
 
-    <div class="field-group">
-      <label>2. Campo Comparação (toque no input para ativar)</label>
-      <div class="field-row">
-        <input type="text" id="campo2" placeholder="Toque num texto para comparar...">
-        <button class="btn-secondary" style="padding: 0 12px; border-radius: 6px; border:none; cursor:pointer;" onclick="limparCampo('campo2')">Limpar</button>
-      </div>
+    <div class="btn-group">
+      <label for="cam-2" class="btn btn-primary">📷 Câmera</label>
+      <input type="file" id="cam-2" accept="image/*" capture="environment">
+
+      <label for="gal-2" class="btn btn-secondary">🖼️ Galeria</label>
+      <input type="file" id="gal-2" accept="image/*">
+
+      <button class="btn btn-secondary" onclick="copiarImagem1Para2()">📋 Mesma Imagem</button>
     </div>
 
-    <button class="btn btn-success" style="width: 100%; margin-top: 6px;" onclick="compararCampos()">Comparar Caracteres</button>
+    <div id="status-2" class="status"></div>
 
-    <div id="resultado-comparacao" class="comparacao-box" style="display:none;"></div>
+    <div id="wrap-2" class="canvas-wrapper">
+      <canvas id="canvas-2"></canvas>
+    </div>
+
+    <div class="btn-group" id="actions-2" style="display:none; margin-top:8px;">
+      <button class="btn btn-warning" onclick="lerAreaSelecionada(2)">🔍 Ler Área Selecionada</button>
+      <button class="btn btn-secondary" onclick="limparSelecao(2)">Limpar Caixa</button>
+    </div>
+
+    <div class="field-box">
+      <label>Valor para comparação:</label>
+      <div class="input-row">
+        <input type="text" id="valor-2" placeholder="Arraste o dedo sobre o segundo código...">
+      </div>
+    </div>
+  </div>
+
+  <!-- COMPARAÇÃO -->
+  <div class="card">
+    <button class="btn btn-success" style="width:100%; font-size:1rem;" onclick="compararValores()">
+      ✅ Comparar Campos Selecionados
+    </button>
+    <div id="resultado" class="resultado-box"></div>
   </div>
 </div>
 
 <script>
-  const cameraInput = document.getElementById('camera-input');
-  const galleryInput = document.getElementById('gallery-input');
-  const previewImg = document.getElementById('preview-img');
-  const imageWrapper = document.getElementById('image-wrapper');
-  const overlayLayer = document.getElementById('overlay-layer');
-  const statusEl = document.getElementById('status');
-  const hintText = document.getElementById('hint-text');
+  // Estado independente para cada canvas (1 = Referência, 2 = Comparação)
+  const state = {
+    1: { img: new Image(), isDrawing: false, startX: 0, startY: 0, curX: 0, curY: 0, rect: null },
+    2: { img: new Image(), isDrawing: false, startX: 0, startY: 0, curX: 0, curY: 0, rect: null }
+  };
 
-  const campo1 = document.getElementById('campo1');
-  const campo2 = document.getElementById('campo2');
-  let activeInput = campo1;
-  let detectedWords = [];
-
-  // Alterna qual input receberá o texto ao tocar nas caixas da imagem
-  [campo1, campo2].forEach(input => {
-    input.addEventListener('focus', () => {
-      campo1.classList.remove('active-target');
-      campo2.classList.remove('active-target');
-      input.classList.add('active-target');
-      activeInput = input;
-    });
-  });
-
-  function limparCampo(id) {
-    const el = document.getElementById(id);
-    el.value = '';
-    el.focus();
-    document.querySelectorAll('.word-box').forEach(b => b.classList.remove('selected'));
-  }
-
-  cameraInput.addEventListener('change', handleImageUpload);
-  galleryInput.addEventListener('change', handleImageUpload);
-
-  function handleImageUpload(e) {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = function(event) {
-      previewImg.onload = function() {
-        imageWrapper.style.display = 'block';
-        overlayLayer.innerHTML = '';
-        hintText.style.display = 'none';
-        processarOCR(previewImg);
-      };
-      previewImg.src = event.target.result;
-    };
-    reader.readAsDataURL(file);
-  }
-
-  // Pré-processamento para melhorar contraste antes do OCR
-  function criarCanvasPreProcessado(img) {
-    const canvas = document.createElement('canvas');
+  function setupCanvas(id) {
+    const canvas = document.getElementById(`canvas-${id}`);
     const ctx = canvas.getContext('2d');
-    canvas.width = img.naturalWidth;
-    canvas.height = img.naturalHeight;
-    ctx.drawImage(img, 0, 0);
+    const st = state[id];
 
-    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    function getPos(clientX, clientY) {
+      const bounds = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / bounds.width;
+      const scaleY = canvas.height / bounds.height;
+      return {
+        x: (clientX - bounds.left) * scaleX,
+        y: (clientY - bounds.top) * scaleY
+      };
+    }
+
+    function startDraw(x, y) {
+      st.isDrawing = true;
+      st.startX = x;
+      st.startY = y;
+      st.curX = x;
+      st.curY = y;
+    }
+
+    function moveDraw(x, y) {
+      if (!st.isDrawing) return;
+      st.curX = x;
+      st.curY = y;
+      redesenhar(id);
+    }
+
+    function endDraw() {
+      if (!st.isDrawing) return;
+      st.isDrawing = false;
+      const x = Math.min(st.startX, st.curX);
+      const y = Math.min(st.startY, st.curY);
+      const w = Math.abs(st.curX - st.startX);
+      const h = Math.abs(st.curY - st.startY);
+
+      if (w > 12 && h > 12) {
+        st.rect = { x, y, w, h };
+        document.getElementById(`status-${id}`).textContent = 'Área marcada! Toque em "Ler Área Selecionada".';
+      }
+    }
+
+    // Eventos Touch (Celular)
+    canvas.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      const t = e.touches[0];
+      const pos = getPos(t.clientX, t.clientY);
+      startDraw(pos.x, pos.y);
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      const t = e.touches[0];
+      const pos = getPos(t.clientX, t.clientY);
+      moveDraw(pos.x, pos.y);
+    }, { passive: false });
+
+    canvas.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      endDraw();
+    }, { passive: false });
+
+    // Eventos Mouse (Computador)
+    canvas.addEventListener('mousedown', (e) => {
+      const pos = getPos(e.clientX, e.clientY);
+      startDraw(pos.x, pos.y);
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+      const pos = getPos(e.clientX, e.clientY);
+      moveDraw(pos.x, pos.y);
+    });
+
+    canvas.addEventListener('mouseup', endDraw);
+  }
+
+  function redesenhar(id) {
+    const canvas = document.getElementById(`canvas-${id}`);
+    const ctx = canvas.getContext('2d');
+    const st = state[id];
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(st.img, 0, 0);
+
+    // Escurece levemente fora da área selecionada para destacar o campo
+    const x = st.isDrawing ? Math.min(st.startX, st.curX) : (st.rect ? st.rect.x : 0);
+    const y = st.isDrawing ? Math.min(st.startY, st.curY) : (st.rect ? st.rect.y : 0);
+    const w = st.isDrawing ? Math.abs(st.curX - st.startX) : (st.rect ? st.rect.w : 0);
+    const h = st.isDrawing ? Math.abs(st.curY - st.startY) : (st.rect ? st.rect.h : 0);
+
+    if (w > 0 && h > 0) {
+      ctx.strokeStyle = '#00e676';
+      ctx.lineWidth = Math.max(4, canvas.width * 0.005);
+      ctx.strokeRect(x, y, w, h);
+
+      ctx.fillStyle = 'rgba(0, 230, 118, 0.18)';
+      ctx.fillRect(x, y, w, h);
+    }
+  }
+
+  function carregarImagem(id, src) {
+    const st = state[id];
+    const canvas = document.getElementById(`canvas-${id}`);
+    st.img.onload = () => {
+      canvas.width = st.img.naturalWidth;
+      canvas.height = st.img.naturalHeight;
+      st.rect = null;
+      redesenhar(id);
+
+      document.getElementById(`wrap-${id}`).style.display = 'block';
+      document.getElementById(`actions-${id}`).style.display = 'flex';
+      document.getElementById(`badge-${id}`).textContent = 'Imagem carregada';
+      document.getElementById(`status-${id}`).textContent = 'Arraste o dedo sobre o campo que deseja ler.';
+    };
+    st.img.src = src;
+  }
+
+  function copiarImagem1Para2() {
+    if (!state[1].img.src) {
+      document.getElementById('status-2').textContent = 'Carregue a imagem 1 primeiro.';
+      return;
+    }
+    carregarImagem(2, state[1].img.src);
+  }
+
+  function limparSelecao(id) {
+    state[id].rect = null;
+    redesenhar(id);
+    document.getElementById(`status-${id}`).textContent = 'Seleção limpa. Arraste o dedo novamente.';
+  }
+
+  // Recorta apenas o retângulo marcado, aplica contraste e executa OCR
+  async function lerAreaSelecionada(id) {
+    const st = state[id];
+    const statusEl = document.getElementById(`status-${id}`);
+
+    if (!st.rect) {
+      statusEl.textContent = '⚠️ Arraste o dedo sobre um texto na imagem antes de ler.';
+      return;
+    }
+
+    statusEl.textContent = '⏳ Lendo campo selecionado...';
+
+    const cropCanvas = document.createElement('canvas');
+    cropCanvas.width = st.rect.w;
+    cropCanvas.height = st.rect.h;
+    const cropCtx = cropCanvas.getContext('2d');
+
+    cropCtx.drawImage(
+      st.img,
+      st.rect.x, st.rect.y, st.rect.w, st.rect.h,
+      0, 0, st.rect.w, st.rect.h
+    );
+
+    // Aumento de contraste no recorte para facilitar leitura de letras cinzas
+    const imgData = cropCtx.getImageData(0, 0, cropCanvas.width, cropCanvas.height);
     const data = imgData.data;
-
-    // Aumento de contraste e escala de cinza
-    const contrast = 40;
+    const contrast = 50;
     const factor = (259 * (contrast + 255)) / (255 * (259 - contrast));
 
     for (let i = 0; i < data.length; i += 4) {
       const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-      const newVal = Math.min(255, Math.max(0, factor * (gray - 128) + 128));
-      data[i] = data[i + 1] = data[i + 2] = newVal;
+      const val = Math.min(255, Math.max(0, factor * (gray - 128) + 128));
+      data[i] = data[i + 1] = data[i + 2] = val;
     }
-
-    ctx.putImageData(imgData, 0, 0);
-    return canvas;
-  }
-
-  async function processarOCR(img) {
-    statusEl.textContent = 'Analisando textos na etiqueta... Aguarde.';
+    cropCtx.putImageData(imgData, 0, 0);
 
     try {
-      const processedCanvas = criarCanvasPreProcessado(img);
-
-      const result = await Tesseract.recognize(processedCanvas, 'eng', {
-        tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-:.',
-        logger: m => {
-          if (m.status === 'recognizing text') {
-            statusEl.textContent = `Reconhecendo: ${Math.round(m.progress * 100)}%`;
-          }
-        }
+      const { data: { text } } = await Tesseract.recognize(cropCanvas, 'eng', {
+        tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-:'
       });
 
-      detectedWords = result.data.words || [];
-      desenharCaixasClicaveis();
-
-      if (detectedWords.length > 0) {
-        statusEl.textContent = `${detectedWords.length} blocos detectados. Toque nos campos desejados.`;
-        hintText.style.display = 'block';
-      } else {
-        statusEl.textContent = 'Nenhum texto nítido encontrado. Tente aproximar mais a câmera.';
-      }
+      const limpo = text.replace(/\s+/g, '').trim();
+      document.getElementById(`valor-${id}`).value = limpo;
+      statusEl.textContent = limpo
+        ? `✅ Extraído: ${limpo}`
+        : '⚠️ Não foi possível ler. Tente marcar uma área mais justa ao texto.';
     } catch (err) {
       console.error(err);
-      statusEl.textContent = 'Erro ao processar imagem.';
+      statusEl.textContent = 'Erro ao executar leitura OCR.';
     }
   }
 
-  function desenharCaixasClicaveis() {
-    overlayLayer.innerHTML = '';
-    const imgWidth = previewImg.naturalWidth;
-    const imgHeight = previewImg.naturalHeight;
+  function compararValores() {
+    const v1 = document.getElementById('valor-1').value.trim().toUpperCase();
+    const v2 = document.getElementById('valor-2').value.trim().toUpperCase();
+    const resBox = document.getElementById('resultado');
 
-    detectedWords.forEach((wordObj) => {
-      // Limpa caracteres estranhos mantendo alfanuméricos, hífen e dois-pontos
-      const textoLimpo = wordObj.text.replace(/[^A-Z0-9\-:]/gi, '').trim();
-      if (textoLimpo.length < 2) return;
-
-      const { x0, y0, x1, y1 } = wordObj.bbox;
-
-      // Calcula posição e tamanho em porcentagem para adaptar a qualquer tela
-      const leftPct = (x0 / imgWidth) * 100;
-      const topPct = (y0 / imgHeight) * 100;
-      const widthPct = ((x1 - x0) / imgWidth) * 100;
-      const heightPct = ((y1 - y0) / imgHeight) * 100;
-
-      const box = document.createElement('div');
-      box.className = 'word-box';
-      box.style.left = `${leftPct}%`;
-      box.style.top = `${topPct}%`;
-      box.style.width = `${widthPct}%`;
-      box.style.height = `${heightPct}%`;
-      box.title = textoLimpo;
-
-      box.addEventListener('click', () => {
-        box.classList.toggle('selected');
-
-        if (box.classList.contains('selected')) {
-          // Se o campo já tiver algo, concatena com espaço; senão insere direto
-          activeInput.value = activeInput.value
-            ? `${activeInput.value} ${textoLimpo}`
-            : textoLimpo;
-        } else {
-          // Remove o trecho se desmarcar a caixa
-          activeInput.value = activeInput.value
-            .replace(textoLimpo, '')
-            .replace(/\s+/g, ' ')
-            .trim();
-        }
-      });
-
-      overlayLayer.appendChild(box);
-    });
-  }
-
-  // Redesenha caso a orientação da tela mude
-  window.addEventListener('resize', () => {
-    if (detectedWords.length > 0) {
-      desenharCaixasClicaveis();
-    }
-  });
-
-  // Comparação caractere por caractere (verde = igual, vermelho = diferente)
-  function compararCampos() {
-    const val1 = campo1.value.trim().toUpperCase();
-    const val2 = campo2.value.trim().toUpperCase();
-    const resDiv = document.getElementById('resultado-comparacao');
-
-    if (!val1 || !val2) {
-      resDiv.style.display = 'block';
-      resDiv.innerHTML = '<span style="color:#ffab40;">Preencha os dois campos antes de comparar.</span>';
+    if (!v1 || !v2) {
+      resBox.style.display = 'block';
+      resBox.innerHTML = '<span style="color:#ffab40;">Preencha ou selecione os dois valores antes de comparar.</span>';
       return;
     }
 
-    const maxLen = Math.max(val1.length, val2.length);
-    let html = '<div><strong>Resultado:</strong></div><div style="margin-top:6px;">';
+    const maxLen = Math.max(v1.length, v2.length);
     let iguais = 0;
+    let htmlComp = '';
 
     for (let i = 0; i < maxLen; i++) {
-      const c1 = val1[i] || '';
-      const c2 = val2[i] || '';
+      const c1 = v1[i] || '';
+      const c2 = v2[i] || '';
 
       if (c1 === c2 && c1 !== '') {
-        html += `<span class="match">${c2}</span>`;
+        htmlComp += `<span class="match">${c2}</span>`;
         iguais++;
       } else {
-        html += `<span class="diff">${c2 || '∅'}</span>`;
+        htmlComp += `<span class="diff">${c2 || '∅'}</span>`;
       }
     }
 
-    const percentual = Math.round((iguais / maxLen) * 100);
-    html += `</div><div style="margin-top:8px; font-size:0.9rem;">Similaridade: <strong>${percentual}%</strong> (${iguais}/${maxLen})</div>`;
+    const pct = Math.round((iguais / maxLen) * 100);
+    const aprovado = pct === 100;
 
-    resDiv.style.display = 'block';
-    resDiv.innerHTML = html;
+    resBox.style.display = 'block';
+    resBox.innerHTML = `
+      <div style="margin-bottom:6px; font-size:0.9rem; color:${aprovado ? '#00e676' : '#ff5252'}; font-weight:bold;">
+        ${aprovado ? '✔ IDÊNTICOS (100%)' : `✖ DIVERGÊNCIA DETECTADA (${pct}%)`}
+      </div>
+      <div style="font-size:0.85rem; color:#aaa;">Ref: ${v1}</div>
+      <div style="margin-top:4px;">Cmp: ${htmlComp}</div>
+    `;
   }
+
+  // Inicializa eventos dos dois canvas e inputs de arquivo
+  [1, 2].forEach(id => {
+    setupCanvas(id);
+    ['cam', 'gal'].forEach(tipo => {
+      document.getElementById(`${tipo}-${id}`).addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => carregarImagem(id, ev.target.result);
+        reader.readAsDataURL(file);
+      });
+    });
+  });
 </script>
 
 </body>
